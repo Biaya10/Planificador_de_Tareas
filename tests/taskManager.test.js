@@ -1,52 +1,54 @@
-// Pruebas unitarias de la clase TaskManager.
+// Pruebas unitarias de la clase TaskManager (la lista de tareas en memoria).
+// Aquí no se llama a la API: los ids los pone la prueba, como si vinieran de MySQL.
 const { loadApp, makeTask } = require("./helpers");
 
 let Task;
 let TaskManager;
 let manager;
 
-beforeEach(() => {
-  ({ Task, TaskManager } = loadApp());
-  manager = new TaskManager(); // un manager vacío, sin tareas de ejemplo
+beforeEach(async () => {
+  ({ Task, TaskManager } = await loadApp());
+  manager = new TaskManager(); // un manager vacío
 });
 
 describe("TaskManager.addTask (agregar)", () => {
-  test("agrega la tarea al arreglo y le asigna un id", () => {
-    const task = manager.addTask(makeTask(Task));
+  test("agrega la tarea al arreglo conservando el id que le dio el backend", () => {
+    const task = manager.addTask(makeTask(Task, { id: 7 }));
 
     expect(manager.getAllTasks()).toHaveLength(1);
-    expect(task.id).toBe(1);
+    expect(task.id).toBe(7);
   });
 
-  test("los ids son únicos y consecutivos", () => {
-    const first = manager.addTask(makeTask(Task));
-    const second = manager.addTask(makeTask(Task, { nombre: "Otra tarea distinta" }));
+  test("agrega las tareas en orden", () => {
+    const first = manager.addTask(makeTask(Task, { id: 1 }));
+    const second = manager.addTask(makeTask(Task, { id: 2, nombre: "Otra tarea distinta" }));
 
-    expect(first.id).toBe(1);
-    expect(second.id).toBe(2);
+    expect(manager.getAllTasks()).toEqual([first, second]);
   });
+});
 
-  test("guarda la tarea en localStorage", () => {
-    manager.addTask(makeTask(Task));
-    manager.save();
+describe("TaskManager.setTasks (cargar la lista del backend)", () => {
+  test("reemplaza todas las tareas por las recibidas", () => {
+    manager.addTask(makeTask(Task, { id: 1 }));
+    const fromServer = [makeTask(Task, { id: 10 }), makeTask(Task, { id: 11 })];
 
-    const saved = JSON.parse(localStorage.getItem("tasks"));
-    expect(saved).toHaveLength(1);
-    expect(localStorage.getItem("currentId")).toBe("1");
+    manager.setTasks(fromServer);
+
+    expect(manager.getAllTasks().map((task) => task.id)).toEqual([10, 11]);
   });
 });
 
 describe("TaskManager.deleteTask (eliminar)", () => {
   test("quita del arreglo la tarea con ese id", () => {
-    const task = manager.addTask(makeTask(Task));
+    const task = manager.addTask(makeTask(Task, { id: 1 }));
     manager.deleteTask(task.id);
 
     expect(manager.getAllTasks()).toHaveLength(0);
   });
 
   test("solo elimina la tarea indicada", () => {
-    const first = manager.addTask(makeTask(Task));
-    const second = manager.addTask(makeTask(Task, { nombre: "Otra tarea distinta" }));
+    const first = manager.addTask(makeTask(Task, { id: 1 }));
+    const second = manager.addTask(makeTask(Task, { id: 2, nombre: "Otra tarea distinta" }));
 
     manager.deleteTask(first.id);
 
@@ -54,7 +56,7 @@ describe("TaskManager.deleteTask (eliminar)", () => {
   });
 
   test("si el id no existe, no cambia nada", () => {
-    manager.addTask(makeTask(Task));
+    manager.addTask(makeTask(Task, { id: 1 }));
     manager.deleteTask(999);
 
     expect(manager.getAllTasks()).toHaveLength(1);
@@ -63,15 +65,15 @@ describe("TaskManager.deleteTask (eliminar)", () => {
 
 describe("TaskManager.updateTask (actualizar)", () => {
   test("cambia el estado de la tarea", () => {
-    const task = manager.addTask(makeTask(Task));
+    const task = manager.addTask(makeTask(Task, { id: 1 }));
     manager.updateTask(task.id, "HECHO");
 
     expect(manager.getTaskById(task.id).estado).toBe("HECHO");
   });
 
   test("no modifica otras tareas", () => {
-    const first = manager.addTask(makeTask(Task));
-    const second = manager.addTask(makeTask(Task, { nombre: "Otra tarea distinta" }));
+    const first = manager.addTask(makeTask(Task, { id: 1 }));
+    const second = manager.addTask(makeTask(Task, { id: 2, nombre: "Otra tarea distinta" }));
 
     manager.updateTask(first.id, "HECHO");
 
@@ -85,7 +87,7 @@ describe("TaskManager.updateTask (actualizar)", () => {
 
 describe("TaskManager.assignTask (asignar a)", () => {
   test("cambia la persona asignada", () => {
-    const task = manager.addTask(makeTask(Task));
+    const task = manager.addTask(makeTask(Task, { id: 1 }));
     manager.assignTask(task.id, "Carlos Pérez");
 
     expect(manager.getTaskById(task.id).asignadoA).toBe("Carlos Pérez");
@@ -98,7 +100,7 @@ describe("TaskManager.assignTask (asignar a)", () => {
 
 describe("TaskManager.editTask (editar)", () => {
   test("modifica todos los campos de la tarea", () => {
-    const task = manager.addTask(makeTask(Task));
+    const task = manager.addTask(makeTask(Task, { id: 1 }));
 
     manager.editTask(task.id, {
       nombre: "Nombre nuevo largo",
@@ -117,34 +119,21 @@ describe("TaskManager.editTask (editar)", () => {
   });
 });
 
-describe("TaskManager.save y load (localStorage)", () => {
-  test("load recupera las tareas y el contador de ids", () => {
-    manager.addTask(makeTask(Task));
-    manager.addTask(makeTask(Task, { nombre: "Otra tarea distinta" }));
-    manager.save();
+describe("TaskManager.setFilter y getVisibleTasks (filtro por estado)", () => {
+  test("sin filtro se ven todas las tareas", () => {
+    manager.addTask(makeTask(Task, { id: 1 }));
+    manager.addTask(makeTask(Task, { id: 2, estado: "HECHO" }));
 
-    const newManager = new TaskManager();
-    newManager.load();
-
-    expect(newManager.getAllTasks()).toHaveLength(2);
-    expect(newManager.currentId).toBe(2);
+    expect(manager.getVisibleTasks()).toHaveLength(2);
   });
 
-  test("después de load, los ids nuevos continúan la numeración", () => {
-    manager.addTask(makeTask(Task));
-    manager.save();
+  test("con filtro solo se ven las tareas de ese estado", () => {
+    manager.addTask(makeTask(Task, { id: 1 }));
+    const done = manager.addTask(makeTask(Task, { id: 2, estado: "HECHO" }));
 
-    const newManager = new TaskManager();
-    newManager.load();
-    const task = newManager.addTask(makeTask(Task, { nombre: "Otra tarea distinta" }));
+    manager.setFilter("HECHO");
 
-    expect(task.id).toBe(2);
-  });
-
-  test("si no hay nada guardado, load no falla", () => {
-    localStorage.clear(); // al cargar la app se guardan los ejemplos, así que se vacía
-    const newManager = new TaskManager();
-    expect(() => newManager.load()).not.toThrow();
-    expect(newManager.getAllTasks()).toHaveLength(0);
+    expect(manager.getVisibleTasks()).toEqual([done]);
+    expect(manager.getAllTasks()).toHaveLength(2); // el filtro no borra tareas
   });
 });

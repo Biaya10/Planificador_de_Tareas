@@ -42,12 +42,12 @@ class Task {
   }
 }
 
-// TaskManager: guarda la lista de tareas, las modifica,
-// las dibuja en pantalla (render) y las persiste en localStorage (save/load)
+// TaskManager: guarda en memoria la lista de tareas que trae el backend,
+// las modifica y las dibuja en pantalla (render). Los datos se guardan en MySQL a través de la API (api.js)
 class TaskManager {
   constructor() {
-    this.tasks = []; // array donde viven las tareas
-    this.currentId = 0; // contador para generar ids únicos
+    this.tasks = []; // array donde viven las tareas (copia de lo que hay en el backend)
+    this.filter = ""; // estado elegido en el filtro ("" = todas)
   }
 
   // Devuelve todas las tareas
@@ -60,12 +60,26 @@ class TaskManager {
     return this.tasks.filter((task) => task.estado === status);
   }
 
-  // Le asigna un id nuevo a la tarea y la agrega al array
+  // Agrega al array una tarea que ya trae el id que le asignó MySQL
   addTask(task) {
-    this.currentId++;
-    task.id = this.currentId;
     this.tasks.push(task);
     return task;
+  }
+
+  // Reemplaza todas las tareas (se usa al cargar la lista desde el backend)
+  setTasks(tasks) {
+    this.tasks = tasks;
+  }
+
+  // Cambia el estado que se muestra en la lista ("" = todas)
+  setFilter(status) {
+    this.filter = status;
+  }
+
+  // Tareas que se ven en la lista según el filtro.
+  // El resumen de arriba siempre cuenta todas, por eso el filtro solo afecta a la lista
+  getVisibleTasks() {
+    return this.filter === "" ? this.tasks : this.getTasksWithStatus(this.filter);
   }
 
   //quitar del array la tarea con ID
@@ -178,12 +192,17 @@ class TaskManager {
     deleteIcon.className = "bi bi-trash3";
     deleteButton.append(deleteIcon, "Eliminar");
 
-    // Al hacer clic en "Eliminar"
-    deleteButton.addEventListener("click", () => {
-      this.deleteTask(task.id); // 1. la quita del array
-      col.remove(); // 2. quita la tarjeta del DOM
-      this.save(); // 3. guarda el cambio en localStorage
-      this.updateSummary(); // 4. actualiza los contadores del resumen
+    // Al hacer clic en "Eliminar": primero se borra en el backend
+    // y solo si responde bien se quita de la pantalla
+    deleteButton.addEventListener("click", async () => {
+      try {
+        await TaskApi.remove(task.id); // 1. DELETE /api/tasks/{id}
+        this.deleteTask(task.id); // 2. la quita del array
+        col.remove(); // 3. quita la tarjeta del DOM
+        this.updateSummary(); // 4. actualiza los contadores del resumen
+      } catch (error) {
+        showApiError(error);
+      }
     });
 
     // Zona de botones: "Completar" solo aparece si la tarea todavía no está en HECHO
@@ -204,9 +223,19 @@ class TaskManager {
   render() {
     const container = document.getElementById("task-container");
     container.innerHTML = "";
-    this.tasks.forEach((task) => {
+    const visibleTasks = this.getVisibleTasks();
+    visibleTasks.forEach((task) => {
       container.append(this.createTaskCard(task));
     });
+
+    // Hay tareas, pero ninguna con el estado filtrado
+    if (visibleTasks.length === 0 && this.tasks.length > 0) {
+      const message = document.createElement("p");
+      message.id = "filter-empty";
+      message.className = "section-hint";
+      message.textContent = `No hay tareas en estado ${this.filter}.`;
+      container.append(message);
+    }
     this.updateSummary();
   }
 
@@ -229,83 +258,22 @@ class TaskManager {
       emptyState.classList.toggle("d-none", this.tasks.length > 0);
     }
   }
-
-  // Guarda las tareas y el contador de ids en localStorage.
-  // localStorage solo guarda texto, por eso el arreglo se convierte con JSON.stringify
-  save() {
-    localStorage.setItem("tasks", JSON.stringify(this.tasks));
-    // se guarda el contador para que los ids nuevos no se repitan después de recargar
-    localStorage.setItem("currentId", String(this.currentId));
-  }
-
-  // Recupera las tareas y el contador desde localStorage.
-  // Se revisa que no sea null porque JSON.parse(null) daría error si no hay nada guardado
-  load() {
-    const savedTasks = localStorage.getItem("tasks");
-    if (savedTasks !== null) {
-      this.tasks = JSON.parse(savedTasks); // texto -> arreglo de tareas
-    }
-
-    const savedId = localStorage.getItem("currentId");
-    if (savedId !== null) {
-      this.currentId = Number(savedId); // texto -> número
-    }
-  }
 }
 
 // Instancia que usa toda la página
 const taskManager = new TaskManager();
 
-// Tareas de ejemplo que se muestran al cargar la página
-const sampleTasks = [
-  new Task(
-    "Diseñar wireframes",
-    "Dibujar los wireframes del formulario y de la lista de tareas.",
-    "Amanda Chindoy",
-    "2026-11-02",
-    "HECHO",
-  ),
-  new Task(
-    "Maquetar con Bootstrap",
-    "Implementar el formulario y las tarjetas usando clases de Bootstrap.",
-    "Amanda Chindoy",
-    "2026-11-05",
-    "EN PROCESO",
-  ),
-  new Task(
-    "Validar el formulario",
-    "Validar todos los campos con JavaScript y mostrar mensajes de error.",
-    "Carlos Pérez",
-    "2026-11-08",
-    "REVISIÓN",
-  ),
-  new Task(
-    "Escribir el README",
-    "Documentar cómo ejecutar y usar el planificador de tareas.",
-    "Laura Gómez",
-    "2026-11-10",
-    "POR HACER",
-  ),
-  new Task(
-    "Preparar la demo",
-    "Ensayar la presentación del proyecto para la reflexión del sprint.",
-    "Juan Torres",
-    "2026-11-12",
-    "POR HACER",
-  ),
-];
-
-// Al abrir la página, el orden importa:
-// 1. cargar lo guardado, 2. crear los ejemplos solo si no hay nada, 3. dibujar la lista
-taskManager.load();
-
-if (taskManager.getAllTasks().length === 0) {
-  sampleTasks.forEach((task) => {
-    taskManager.addTask(task);
-  });
-  taskManager.save();
+// Al abrir la página se piden las tareas al backend (GET /api/tasks) y se dibujan.
+// Si el backend está apagado, se muestra el error en vez de dejar la página en blanco
+async function loadTasks() {
+  try {
+    const tasks = await TaskApi.getAll();
+    taskManager.setTasks(tasks);
+  } catch (error) {
+    showApiError(error);
+  }
+  taskManager.render();
 }
-taskManager.render();
 
 // Muestra los mensajes de error del formulario en el div de errores
 function showErrors(errors) {
@@ -319,6 +287,14 @@ function clearErrors() {
   const errorBox = document.getElementById("form-errors");
   errorBox.innerHTML = "";
   errorBox.classList.add("d-none");
+}
+
+// Muestra un error que vino del backend:
+// - si es un 400 con errores por campo, muestra cada mensaje del servidor
+// - si no (404, 500 o backend apagado), muestra el mensaje general
+function showApiError(error) {
+  const fieldMessages = Object.values(error.errors || {});
+  showErrors(fieldMessages.length > 0 ? fieldMessages : [error.message]);
 }
 
 // Valida los campos del formulario.
@@ -384,40 +360,46 @@ function resetFormMode() {
 }
 
 // Al enviar el formulario
-taskForm.addEventListener("submit", (event) => {
+taskForm.addEventListener("submit", async (event) => {
   event.preventDefault(); // evita que la página se recargue
 
   if (!validateTaskForm()) {
-    return; // si falla, no se agrega la tarea
+    return; // si falla, no se envía nada al backend
   }
 
   // Leer los valores de los campos
-  const name = document.getElementById("task-name").value.trim();
-  const description = document.getElementById("task-description").value.trim();
-  const assignee = document.getElementById("task-assignee").value.trim();
-  const dueDate = document.getElementById("task-due-date").value;
-  const status = document.getElementById("task-status").value;
+  const data = {
+    nombre: document.getElementById("task-name").value.trim(),
+    descripcion: document.getElementById("task-description").value.trim(),
+    asignadoA: document.getElementById("task-assignee").value.trim(),
+    fechaDeEntrega: document.getElementById("task-due-date").value,
+    estado: document.getElementById("task-status").value,
+  };
 
-  if (editingTaskId === null) {
-    // Modo guardar: tarea nueva
-    const task = new Task(name, description, assignee, dueDate, status);
-    taskManager.addTask(task);
-  } else {
-    // Modo actualizar: se modifica la tarea existente
-    taskManager.editTask(editingTaskId, {
-      nombre: name,
-      descripcion: description,
-      asignadoA: assignee,
-      fechaDeEntrega: dueDate,
-      estado: status,
-    });
-    editingTaskId = null; // vuelve al modo "Guardar"
-    submitButton.textContent = "Guardar";
+  // Se desactiva el botón mientras el backend responde, para no enviar la tarea dos veces
+  submitButton.disabled = true;
+  try {
+    if (editingTaskId === null) {
+      // Modo guardar: POST /api/tasks. Se usa la tarea que devuelve el backend porque trae el id real
+      const created = await TaskApi.create(data);
+      taskManager.addTask(created);
+    } else {
+      // Modo actualizar: PUT /api/tasks/{id}
+      const updated = await TaskApi.update(editingTaskId, data);
+      taskManager.editTask(editingTaskId, updated);
+      editingTaskId = null; // vuelve al modo "Guardar"
+      submitButton.textContent = "Guardar";
+    }
+
+    // La pantalla se actualiza solo después de que el backend respondió bien
+    taskManager.render(); // redibuja la lista
+    taskForm.reset(); // limpia el formulario
+    clearErrors();
+  } catch (error) {
+    showApiError(error); // el formulario conserva lo escrito para poder corregirlo
+  } finally {
+    submitButton.disabled = false;
   }
-
-  taskManager.render(); // redibuja la lista
-  taskManager.save(); // guarda en localStorage
-  taskForm.reset(); // limpia el formulario
 });
 
 // ---- Lista de tareas: un solo listener para todos los clics (delegación de eventos) ----
@@ -425,20 +407,26 @@ taskForm.addEventListener("submit", (event) => {
 // hasta la tarjeta que tiene el atributo data-task-id
 const taskList = document.querySelector("#task-container");
 
-taskList.addEventListener("click", (event) => {
+taskList.addEventListener("click", async (event) => {
   // 1. Botón "Completar": cambia el estado de la tarea a HECHO.
   // Se usa closest() porque el clic puede caer en el ícono que está dentro del botón
   const doneButton = event.target.closest(".done-button");
   if (doneButton) {
     const taskElement = doneButton.closest("[data-task-id]");
     const taskId = Number(taskElement.dataset.taskId); // el dataset es texto, se pasa a número
-    taskManager.updateTask(taskId, "HECHO");
-    taskManager.render();
-    taskManager.save();
+    const task = taskManager.getTaskById(taskId);
+    try {
+      // PUT /api/tasks/{id} con la misma tarea, pero en estado HECHO
+      const updated = await TaskApi.update(taskId, { ...task, estado: "HECHO" });
+      taskManager.editTask(taskId, updated);
+      taskManager.render();
 
-    // Si esa tarea estaba cargada en el formulario, se actualiza también su estado ahí
-    if (taskId === editingTaskId) {
-      document.getElementById("task-status").value = "HECHO";
+      // Si esa tarea estaba cargada en el formulario, se actualiza también su estado ahí
+      if (taskId === editingTaskId) {
+        document.getElementById("task-status").value = "HECHO";
+      }
+    } catch (error) {
+      showApiError(error);
     }
     return;
   }
@@ -467,6 +455,18 @@ taskList.addEventListener("click", (event) => {
   editingTaskId = task.id;
   submitButton.textContent = "Actualizar";
 });
+
+// ---- Filtro por estado ----
+const statusFilter = document.getElementById("status-filter");
+if (statusFilter) {
+  statusFilter.addEventListener("change", () => {
+    taskManager.setFilter(statusFilter.value);
+    taskManager.render();
+  });
+}
+
+// Carga las tareas del backend al abrir la página
+loadTasks();
 
 // Exporta las clases para las pruebas con Jest.
 // En el navegador "module" no existe, por eso este bloque no hace nada allí.
