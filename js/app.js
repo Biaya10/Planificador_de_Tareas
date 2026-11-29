@@ -47,6 +47,7 @@ class Task {
 class TaskManager {
   constructor() {
     this.tasks = []; // array donde viven las tareas (copia de lo que hay en el backend)
+    this.filter = ""; // estado elegido en el filtro ("" = todas)
   }
 
   // Devuelve todas las tareas
@@ -68,6 +69,17 @@ class TaskManager {
   // Reemplaza todas las tareas (se usa al cargar la lista desde el backend)
   setTasks(tasks) {
     this.tasks = tasks;
+  }
+
+  // Cambia el estado que se muestra en la lista ("" = todas)
+  setFilter(status) {
+    this.filter = status;
+  }
+
+  // Tareas que se ven en la lista según el filtro.
+  // El resumen de arriba siempre cuenta todas, por eso el filtro solo afecta a la lista
+  getVisibleTasks() {
+    return this.filter === "" ? this.tasks : this.getTasksWithStatus(this.filter);
   }
 
   //quitar del array la tarea con ID
@@ -211,9 +223,19 @@ class TaskManager {
   render() {
     const container = document.getElementById("task-container");
     container.innerHTML = "";
-    this.tasks.forEach((task) => {
+    const visibleTasks = this.getVisibleTasks();
+    visibleTasks.forEach((task) => {
       container.append(this.createTaskCard(task));
     });
+
+    // Hay tareas, pero ninguna con el estado filtrado
+    if (visibleTasks.length === 0 && this.tasks.length > 0) {
+      const message = document.createElement("p");
+      message.id = "filter-empty";
+      message.className = "section-hint";
+      message.textContent = `No hay tareas en estado ${this.filter}.`;
+      container.append(message);
+    }
     this.updateSummary();
   }
 
@@ -433,6 +455,15 @@ taskList.addEventListener("click", async (event) => {
   editingTaskId = task.id;
   submitButton.textContent = "Actualizar";
 });
+
+// ---- Filtro por estado ----
+const statusFilter = document.getElementById("status-filter");
+if (statusFilter) {
+  statusFilter.addEventListener("change", () => {
+    taskManager.setFilter(statusFilter.value);
+    taskManager.render();
+  });
+}
 
 // Carga las tareas del backend al abrir la página
 loadTasks();

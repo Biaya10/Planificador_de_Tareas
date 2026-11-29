@@ -263,3 +263,50 @@ describe("UI + backend: los datos persisten al recargar la página", () => {
     expect(cardTitles()).toEqual(getServer().tasks.map((task) => task.name));
   });
 });
+
+describe("UI: filtro por estado", () => {
+  function chooseFilter(value) {
+    const select = document.getElementById("status-filter");
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  test("al elegir un estado, la lista muestra solo esas tareas", () => {
+    chooseFilter("POR HACER");
+
+    expect(cardTitles()).toEqual(["Escribir el README", "Preparar la demo"]);
+  });
+
+  test("el resumen sigue contando todas las tareas", () => {
+    chooseFilter("HECHO");
+
+    expect(cardTitles()).toEqual(["Diseñar wireframes"]);
+    expect(counter("count-total")).toBe("5");
+    expect(counter("count-por-hacer")).toBe("2");
+  });
+
+  test("al volver a 'Todas' se ven las 5 tareas", () => {
+    chooseFilter("REVISIÓN");
+    chooseFilter("");
+
+    expect(cardTitles()).toHaveLength(5);
+  });
+
+  test("si ninguna tarea tiene ese estado, se muestra un mensaje", async () => {
+    await clickAndWait(findCard("Validar el formulario").querySelector(".btn-delete")); // la única en REVISIÓN
+
+    chooseFilter("REVISIÓN");
+
+    expect(cardTitles()).toHaveLength(0);
+    expect(document.getElementById("filter-empty").textContent).toBe("No hay tareas en estado REVISIÓN.");
+  });
+
+  test("al completar una tarea con el filtro POR HACER, sale de la lista filtrada", async () => {
+    chooseFilter("POR HACER");
+
+    await clickAndWait(findCard("Escribir el README").querySelector(".done-button"));
+
+    expect(cardTitles()).toEqual(["Preparar la demo"]);
+    expect(getServer().tasks.find((task) => task.id === 4).status).toBe("DONE");
+  });
+});

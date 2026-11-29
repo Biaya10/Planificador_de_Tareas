@@ -124,6 +124,18 @@
                     <span class="section-hint">Haz clic en una tarjeta para editarla</span>
                 </div>
 
+                <!-- Filtro por estado: muestra solo las tareas del estado elegido (lo usa render() en app.js) -->
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <label for="status-filter" class="form-label mb-0">Filtrar</label>
+                    <select id="status-filter" class="form-select form-select-sm w-auto">
+                        <option value="">Todas</option>
+                        <option value="POR HACER">POR HACER</option>
+                        <option value="EN PROCESO">EN PROCESO</option>
+                        <option value="REVISIÓN">REVISIÓN</option>
+                        <option value="HECHO">HECHO</option>
+                    </select>
+                </div>
+
                 <div id="task-container" class="row g-3"></div>
 
                 <!-- Se muestra solo cuando no hay tareas -->

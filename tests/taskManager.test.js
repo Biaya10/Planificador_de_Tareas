@@ -118,3 +118,22 @@ describe("TaskManager.editTask (editar)", () => {
     });
   });
 });
+
+describe("TaskManager.setFilter y getVisibleTasks (filtro por estado)", () => {
+  test("sin filtro se ven todas las tareas", () => {
+    manager.addTask(makeTask(Task, { id: 1 }));
+    manager.addTask(makeTask(Task, { id: 2, estado: "HECHO" }));
+
+    expect(manager.getVisibleTasks()).toHaveLength(2);
+  });
+
+  test("con filtro solo se ven las tareas de ese estado", () => {
+    manager.addTask(makeTask(Task, { id: 1 }));
+    const done = manager.addTask(makeTask(Task, { id: 2, estado: "HECHO" }));
+
+    manager.setFilter("HECHO");
+
+    expect(manager.getVisibleTasks()).toEqual([done]);
+    expect(manager.getAllTasks()).toHaveLength(2); // el filtro no borra tareas
+  });
+});
