@@ -1,8 +1,8 @@
 # Planificador de Tareas
 
-Aplicación web hecha con HTML, Bootstrap 5.3 y JavaScript. Permite agregar tareas mediante un formulario validado, verlas como tarjetas, marcarlas como HECHO, editarlas y eliminarlas. Las tareas se guardan en el navegador con `localStorage`, así que siguen ahí al recargar la página. El código tiene pruebas unitarias con Jest.
+Aplicación web hecha con HTML, Bootstrap 5.3 y JavaScript. Permite agregar tareas mediante un formulario validado, verlas como tarjetas, marcarlas como HECHO, editarlas y eliminarlas. Desde el Sprint 4 las tareas se guardan en MySQL a través de una API REST hecha con Spring Boot ([repositorio del backend](https://github.com/Biaya10/Planificador_de_Tareas_Backend)), así que siguen ahí al recargar la página o al abrirla en otro navegador. El código tiene pruebas unitarias con Jest.
 
-**Sitio publicado:** https://planificador-de-tareas.amandachindoy7.workers.dev/ (se publica solo en Cloudflare cada vez que se fusiona un cambio en `main`).
+**Sitio publicado:** https://planificador-de-tareas.amandachindoy7.workers.dev/ (se publica solo en Cloudflare cada vez que se fusiona un cambio en `main`). Para que muestre tareas, el backend tiene que estar corriendo en `http://localhost:8080` en el mismo computador.
 
 ## Estructura
 
@@ -13,23 +13,26 @@ Planificador_de_Tareas/
 ├── img/rama.svg         # Ramita con hojas usada como decoración de fondo
 ├── wrangler.jsonc       # Configuración para publicar el sitio en Cloudflare
 ├── .assetsignore        # Archivos que no se publican (pruebas, node_modules, etc.)
+├── js/api.js           # Llamadas a la API (fetch) y traducción español <-> inglés
 ├── js/app.js           # Clases Task y TaskManager, validación y eventos
 ├── tests/               # Pruebas unitarias (Jest + jsdom)
-│   ├── helpers.js           # Carga la app en un navegador simulado
+│   ├── helpers.js           # Carga la app en un navegador simulado con un backend falso
+│   ├── api.test.js          # Pruebas de js/api.js
 │   ├── taskManager.test.js  # Pruebas de la clase TaskManager
 │   └── ui.test.js           # Pruebas de la lista HTML
 └── package.json         # Dependencias y script de pruebas
 ```
 
 ## Cómo probarlo
-1. Abrir `index.html` en el navegador.
-2. Verificar que aparecen 5 tareas de ejemplo (solo la primera vez).
+1. Encender el backend (`TaskPlannerApiApplication` en IntelliJ, puerto 8080) con MySQL corriendo.
+2. Abrir `index.html` con Live Server (`http://127.0.0.1:5500`): la lista muestra las tareas guardadas en MySQL.
 3. Enviar el formulario vacío: deben aparecer los mensajes de error.
 4. Completar bien los datos y presionar **Guardar**: la tarjeta nueva aparece.
 5. Presionar **Completar** en una tarjeta: el estado pasa a HECHO y el botón desaparece.
 6. Hacer clic en una tarjeta: sus datos pasan al formulario y el botón cambia a **Actualizar**. Cambiar un dato y presionar **Actualizar**: la tarjeta se actualiza, el botón vuelve a **Guardar** y el formulario queda vacío.
-7. Presionar **Eliminar** en una tarjeta: desaparece de la pantalla y del arreglo.
-8. Recargar la página (F5): las tareas y sus cambios siguen ahí.
+7. Presionar **Eliminar** en una tarjeta: desaparece de la pantalla y de la base de datos.
+8. Recargar la página (F5): las tareas y sus cambios siguen ahí, porque vienen del backend.
+9. Detener el backend y recargar: aparece el mensaje "No se pudo conectar con el servidor".
 
 ## Cómo correr las pruebas
 Se necesita tener Node.js instalado.
@@ -39,14 +42,14 @@ npm install
 npm test
 ```
 
-Las pruebas cubren los métodos de `TaskManager` (agregar, eliminar, actualizar, asignar, editar, guardar y cargar) y comprueban en la lista HTML que al agregar una tarea aparece su tarjeta y que al eliminarla desaparece.
+Las pruebas no necesitan el backend: `tests/helpers.js` reemplaza `fetch` por un backend falso que responde como la API de Spring Boot (200, 201, 204, 400 y 404). Cubren los métodos de `TaskManager`, la traducción y el manejo de errores de `js/api.js`, y en la interfaz: cargar, agregar, completar, editar y eliminar tareas, los errores del servidor y el backend apagado.
 
 ## Qué hace
 - **Validación** (`validateTaskForm`): nombre y "Asignado a" con más de 8 caracteres, descripción con más de 15, fecha obligatoria y estado seleccionado. Se usa `trim()` para ignorar espacios.
-- **Clase `TaskManager`**: `getAllTasks`, `getTasksWithStatus`, `addTask`, `deleteTask`, `updateTask`, `editTask`, `assignTask`, `getTaskById`, `render`, `save` y `load`. Un contador (`currentId`) genera IDs únicos.
+- **Clase `TaskManager`**: `getAllTasks`, `getTasksWithStatus`, `addTask`, `deleteTask`, `updateTask`, `editTask`, `assignTask`, `getTaskById`, `setTasks`, `render` y `updateSummary`. Los ids los genera MySQL.
 - **Tarjetas**: muestran nombre, descripción, asignado a, fecha de entrega y estado.
 - **Estados**: POR HACER, EN PROCESO, REVISIÓN y HECHO (los de la guía del Sprint 2).
-- **Persistencia**: `save()` guarda las tareas (`tasks`) y el contador (`currentId`) en `localStorage` después de agregar, completar, editar o eliminar. `load()` los recupera al abrir la página.
+- **Persistencia** (`js/api.js`): al abrir la página se piden las tareas con `GET /api/tasks`; guardar hace `POST`, actualizar y completar hacen `PUT` y eliminar hace `DELETE`. La pantalla cambia solo cuando el backend responde bien.
 
 ## Decisiones de diseño y resolución de problemas
 
@@ -91,7 +94,7 @@ Las pruebas cubren los métodos de `TaskManager` (agregar, eliminar, actualizar,
 | `Date.now()` | No necesita estado | Puede repetirse si se agregan dos tareas muy seguidas |
 | Contador en `TaskManager` | Siempre único y creciente | Se reinicia al recargar, salvo que se guarde |
 
-**Decisión: contador.** Es único y creciente. Desde el Sprint 3 el contador también se guarda en `localStorage` (clave `currentId`), para que después de recargar los ids nuevos sigan la numeración y no se repitan.
+**Decisión: contador.** Es único y creciente. En el Sprint 3 el contador también se guardaba en el navegador para que los ids no se repitieran al recargar. **Desde el Sprint 4 el id lo genera MySQL** (`AUTO_INCREMENT`) y el contador se eliminó.
 
 ### 6. ¿Cómo eliminar una tarea?
 | Enfoque | Pros | Contras |
@@ -131,11 +134,11 @@ Implementé las decisiones anteriores en `js/app.js` y `index.html`. Probé el f
 
 **Decisión: reutilizar el formulario.** La variable `editingTaskId` es `null` en modo **Guardar** y guarda el id de la tarea en modo **Actualizar**. Si se elimina o se completa la tarea que se está editando, el formulario se ajusta para no quedar con datos viejos.
 
-### 9. ¿Cómo guardar en `localStorage`?
+### 9. ¿Cómo guardar en el navegador? (Sprint 3, reemplazado en el Sprint 4)
 `localStorage` solo guarda texto, así que el arreglo se convierte con `JSON.stringify` y se recupera con `JSON.parse`. Antes de parsear se revisa que no sea `null`. Las 5 tareas de ejemplo solo se crean si no hay nada guardado; así no se duplican al recargar.
 
 ### 10. ¿Cómo probar el código?
-Se usa **Jest** para ejecutar las pruebas y **jsdom** para simular el navegador. Al final de `js/app.js` se exportan `Task` y `TaskManager` con un `if (typeof module !== "undefined")`, para que las pruebas puedan importarlos sin afectar al navegador. Cada prueba carga el `index.html` real y vacía `localStorage`, para empezar sin estado previo.
+Se usa **Jest** para ejecutar las pruebas y **jsdom** para simular el navegador. Al final de `js/app.js` se exportan `Task` y `TaskManager` con un `if (typeof module !== "undefined")`, para que las pruebas puedan importarlos sin afectar al navegador. Cada prueba carga el `index.html` real y reinicia el backend falso, para empezar sin estado previo.
 
 ### 11. ¿Qué estilo visual usar?
 Se reorganizó el diseño para que se vea más limpio, parecido a los paneles de gestión de proyectos, conservando la paleta pastel del Sprint 2 (crema, rosa y lila):
@@ -147,6 +150,28 @@ Se reorganizó el diseño para que se vea más limpio, parecido a los paneles de
 - **Tarjetas** con franja de color según el estado, iniciales de la persona asignada y botones agrupados abajo.
 
 Los estilos están en `css/style.css`, organizados por secciones y con las variables de color al inicio.
+
+## Decisiones del Sprint 4
+
+### 12. ¿Dónde traducir entre el frontend y el backend?
+El frontend usa nombres y estados en español (`nombre`, `"POR HACER"`) y el backend en inglés (`name`, `PENDING`).
+| Enfoque | Pros | Contras |
+|---|---|---|
+| Cambiar todo el frontend a inglés | Un solo idioma en todo el código | Hay que tocar el formulario, las tarjetas, el resumen y las pruebas |
+| Traducir en un solo lugar (`toApi` y `fromApi` en `js/api.js`) | El resto del código no cambia | Hay que mantener las dos tablas de estados |
+
+**Decisión: traducir en `js/api.js`.** Todas las llamadas `fetch` están en ese archivo, así que si cambia la URL o el formato del backend, solo se cambia ahí.
+
+### 13. ¿Cuándo actualizar la pantalla?
+| Enfoque | Pros | Contras |
+|---|---|---|
+| Antes de que responda el backend | Se siente más rápido | Si el backend falla, la pantalla muestra algo que no se guardó |
+| Después de que responde bien | La pantalla siempre coincide con la base de datos | Hay una pequeña espera |
+
+**Decisión: después.** Se usa la tarea que devuelve el backend (con el id de MySQL). Mientras espera, el botón **Guardar** se desactiva para no crear la tarea dos veces.
+
+### 14. ¿Cómo mostrar los errores del servidor?
+`fetch` no falla con un 400 o un 404, por eso `request()` revisa `response.ok` y lanza un `ApiError` con el código y el mensaje del backend. `showApiError` los muestra en el mismo recuadro rojo de la validación: los mensajes por campo si es un 400, o el mensaje general si es un 404 o si el backend está apagado (`No se pudo conectar con el servidor`).
 
 ## Posibles mejoras
 - `assignTask` existe y está probada, pero todavía no tiene interfaz para usarla desde la tarjeta.
