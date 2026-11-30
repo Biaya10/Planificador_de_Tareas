@@ -58,7 +58,7 @@ describe("TaskApi: peticiones al backend", () => {
     const created = await TaskApi.create(frontTask);
 
     const [url, options] = global.fetch.mock.calls[0];
-    expect(url).toBe("http://localhost:8080/api/tasks");
+    expect(url).toBe("https://planificador-de-tareas-backend-fde7d.containers.snapdeploy.app/api/tasks");
     expect(options.method).toBe("POST");
     expect(JSON.parse(options.body).status).toBe("IN_REVIEW");
     expect(created.id).toBe(3);
@@ -71,7 +71,7 @@ describe("TaskApi: peticiones al backend", () => {
     await TaskApi.update(3, frontTask);
 
     const [url, options] = global.fetch.mock.calls[0];
-    expect(url).toBe("http://localhost:8080/api/tasks/3");
+    expect(url).toBe("https://planificador-de-tareas-backend-fde7d.containers.snapdeploy.app/api/tasks/3");
     expect(options.method).toBe("PUT");
   });
 

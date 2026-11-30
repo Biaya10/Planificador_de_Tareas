@@ -2,7 +2,7 @@
 
 Aplicación web hecha con HTML, Bootstrap 5.3 y JavaScript. Permite agregar tareas mediante un formulario validado, verlas como tarjetas, marcarlas como HECHO, editarlas y eliminarlas. Desde el Sprint 4 las tareas se guardan en MySQL a través de una API REST hecha con Spring Boot ([repositorio del backend](https://github.com/Biaya10/Planificador_de_Tareas_Backend)), así que siguen ahí al recargar la página o al abrirla en otro navegador. El código tiene pruebas unitarias con Jest.
 
-**Sitio publicado:** https://planificador-de-tareas.amandachindoy7.workers.dev/ (se publica solo en Cloudflare cada vez que se fusiona un cambio en `main`). Para que muestre tareas, el backend tiene que estar corriendo en `http://localhost:8080` en el mismo computador.
+**Sitio publicado:** https://planificador-de-tareas.amandachindoy7.workers.dev/ (se publica solo en Cloudflare cada vez que se fusiona un cambio en `main`). El backend está publicado en SnapDeploy: https://planificador-de-tareas-backend-fde7d.containers.snapdeploy.app/api/tasks (plan gratis: si nadie lo usa en 15 minutos se duerme y la primera carga tarda cerca de un minuto).
 
 ## Estructura
 
@@ -24,7 +24,7 @@ Planificador_de_Tareas/
 ```
 
 ## Cómo probarlo
-1. Encender el backend (`TaskPlannerApiApplication` en IntelliJ, puerto 8080) con MySQL corriendo.
+1. El frontend usa el backend publicado en SnapDeploy (la URL está en `js/api.js`). Para trabajar con el backend local, cambiar `API_URL` a `http://localhost:8080/api/tasks` y encender `TaskPlannerApiApplication` en IntelliJ con MySQL corriendo.
 2. Abrir `index.html` con Live Server (`http://127.0.0.1:5500`): la lista muestra las tareas guardadas en MySQL.
 3. Enviar el formulario vacío: deben aparecer los mensajes de error.
 4. Completar bien los datos y presionar **Guardar**: la tarjeta nueva aparece.

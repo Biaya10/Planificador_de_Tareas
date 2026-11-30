@@ -1,6 +1,6 @@
 // api.js: todas las llamadas al backend (Spring Boot) están aquí.
 // Si cambia la URL del backend, solo se cambia en este archivo.
-const API_URL = "http://localhost:8080/api/tasks";
+const API_URL = "https://planificador-de-tareas-backend-fde7d.containers.snapdeploy.app/api/tasks";
 
 // El frontend usa los estados en español y el backend en inglés (enum TaskStatus)
 const STATUS_TO_API = {
