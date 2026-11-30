@@ -465,6 +465,13 @@ if (statusFilter) {
   });
 }
 
+// ---- Aviso mientras el backend se despierta (ver WAKE en api.js) ----
+const wakeBanner = document.getElementById("wake-banner");
+if (typeof WAKE !== "undefined" && wakeBanner) {
+  WAKE.onWaking = () => wakeBanner.classList.remove("d-none");
+  WAKE.onAwake = () => wakeBanner.classList.add("d-none");
+}
+
 // Carga las tareas del backend al abrir la página
 loadTasks();
 

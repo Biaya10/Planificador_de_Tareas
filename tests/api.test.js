@@ -1,5 +1,5 @@
 // Pruebas de js/api.js: la traducción entre el frontend y el backend, y el manejo de errores de fetch.
-const { TaskApi, ApiError, toApi, fromApi } = require("../js/api.js");
+const { TaskApi, ApiError, toApi, fromApi, WAKE, wakeUrlFor } = require("../js/api.js");
 
 // Crea una respuesta como la de fetch
 function response(status, data) {
@@ -22,6 +22,13 @@ const apiTask = {
   dueDate: "2026-12-05",
   status: "IN_REVIEW",
 };
+
+// Por defecto las pruebas no esperan a que despierte el servidor (se activa solo en sus propias pruebas)
+beforeEach(() => {
+  WAKE.url = null;
+  WAKE.onWaking = null;
+  WAKE.onAwake = null;
+});
 
 afterEach(() => {
   delete global.fetch;
@@ -113,5 +120,58 @@ describe("TaskApi: errores", () => {
 
     expect(error.status).toBe(0);
     expect(error.message).toMatch("No se pudo conectar con el servidor");
+  });
+});
+
+describe("TaskApi: despertar el backend dormido", () => {
+  const WAKE_URL = "https://snapdeploy.dev/api/public/wake/mi-backend";
+
+  beforeEach(() => {
+    WAKE.url = WAKE_URL;
+    WAKE.retryDelayMs = 1;
+    WAKE.maxWaitMs = 200;
+  });
+
+  test("wakeUrlFor arma la URL de SnapDeploy y no aplica a un backend local", () => {
+    expect(wakeUrlFor("https://mi-backend.containers.snapdeploy.app/api/tasks")).toBe(WAKE_URL);
+    expect(wakeUrlFor("http://localhost:8080/api/tasks")).toBeNull();
+  });
+
+  test("si el servidor está dormido, lo despierta, reintenta y devuelve las tareas", async () => {
+    global.fetch = jest
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch")) // 1. dormido
+      .mockResolvedValueOnce(response(200, {})) // 2. POST de despertar
+      .mockResolvedValueOnce(response(503, {})) // 3. todavía arrancando
+      .mockResolvedValueOnce(response(200, [apiTask])); // 4. ya responde
+    WAKE.onWaking = jest.fn();
+    WAKE.onAwake = jest.fn();
+
+    const tasks = await TaskApi.getAll();
+
+    expect(tasks).toEqual([{ id: 3, ...frontTask }]);
+    expect(global.fetch.mock.calls[1][0]).toBe(WAKE_URL);
+    expect(global.fetch.mock.calls[1][1].method).toBe("POST");
+    expect(WAKE.onWaking).toHaveBeenCalledTimes(1);
+    expect(WAKE.onAwake).toHaveBeenCalledTimes(1);
+  });
+
+  test("si no despierta a tiempo, lanza un error claro", async () => {
+    global.fetch = jest.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+
+    const error = await TaskApi.getAll().catch((e) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.status).toBe(0);
+    expect(error.message).toMatch("tardando en despertar");
+  });
+
+  test("un 400 o un 404 no se reintentan", async () => {
+    global.fetch = jest.fn().mockResolvedValue(response(404, { message: "No existe una tarea con id: 99" }));
+
+    const error = await TaskApi.remove(99).catch((e) => e);
+
+    expect(error.status).toBe(404);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 });

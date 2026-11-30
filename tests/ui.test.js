@@ -310,3 +310,16 @@ describe("UI: filtro por estado", () => {
     expect(getServer().tasks.find((task) => task.id === 4).status).toBe("DONE");
   });
 });
+
+describe("UI: aviso mientras el servidor despierta", () => {
+  test("el aviso empieza oculto, se muestra mientras despierta y se oculta al terminar", async () => {
+    await loadApp();
+    const banner = document.getElementById("wake-banner");
+
+    expect(banner.classList.contains("d-none")).toBe(true);
+    global.WAKE.onWaking();
+    expect(banner.classList.contains("d-none")).toBe(false);
+    global.WAKE.onAwake();
+    expect(banner.classList.contains("d-none")).toBe(true);
+  });
+});
