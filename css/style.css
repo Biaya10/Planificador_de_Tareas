@@ -260,6 +260,15 @@
     box-shadow: 0 6px 14px rgba(194, 87, 138, 0.25);
 }
 
+/* Aviso "Despertando el servidor" */
+.wake-banner {
+    background: var(--superficie);
+    border: 1px solid var(--rosa);
+    border-radius: 8px;
+    color: var(--tinta);
+    font-size: 0.9rem;
+}
+
 /* Mensajes de error del formulario */
 .form-errors {
     background: var(--peligro-suave);

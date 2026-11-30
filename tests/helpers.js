@@ -109,7 +109,11 @@ async function loadApp({ keepServer = false } = {}) {
 
   jest.resetModules();
   // en el navegador TaskApi es global porque api.js se carga antes que app.js
-  global.TaskApi = require("../js/api.js").TaskApi;
+  const api = require("../js/api.js");
+  global.TaskApi = api.TaskApi;
+  // En las pruebas no se espera a que "despierte" el servidor: falla de inmediato como antes
+  api.WAKE.url = null;
+  global.WAKE = api.WAKE;
   const app = require("../js/app.js");
   await flush();
   return app;

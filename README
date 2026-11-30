@@ -173,5 +173,14 @@ El frontend usa nombres y estados en español (`nombre`, `"POR HACER"`) y el bac
 ### 14. ¿Cómo mostrar los errores del servidor?
 `fetch` no falla con un 400 o un 404, por eso `request()` revisa `response.ok` y lanza un `ApiError` con el código y el mensaje del backend. `showApiError` los muestra en el mismo recuadro rojo de la validación: los mensajes por campo si es un 400, o el mensaje general si es un 404 o si el backend está apagado (`No se pudo conectar con el servidor`).
 
+### 15. ¿Qué hacer cuando el backend gratuito está dormido?
+El backend está en el plan gratis de SnapDeploy: si nadie lo usa por 15 minutos se apaga y tarda cerca de un minuto en encender. Mientras tanto, `fetch` falla aunque el servidor no esté roto.
+| Enfoque | Pros | Contras |
+|---|---|---|
+| Mostrar el error de inmediato | Simple | La primera visita siempre ve "No se pudo conectar" |
+| Despertarlo y reintentar | La página se recupera sola | La primera carga tarda cerca de un minuto |
+
+**Decisión: despertarlo y reintentar.** Si una petición falla sin respuesta o con 502/503/504, `request()` en `js/api.js` pide a SnapDeploy que encienda el contenedor y reintenta cada 5 segundos durante máximo 2 minutos. Mientras tanto se muestra el aviso "Despertando el servidor...". Un 400 o un 404 no se reintentan porque son respuestas reales del backend. Con el backend local (`localhost`) no se reintenta.
+
 ## Posibles mejoras
 - `assignTask` existe y está probada, pero todavía no tiene interfaz para usarla desde la tarjeta.

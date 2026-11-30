@@ -30,6 +30,13 @@
 
     <main class="container py-4">
 
+        <!-- Aviso mientras el backend gratuito se despierta (lo muestra y oculta app.js) -->
+        <div id="wake-banner" class="wake-banner alert d-none mb-4" role="status">
+            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+            <strong>Despertando el servidor...</strong>
+            El backend se apaga cuando nadie lo usa y tarda cerca de un minuto en encender. Espera un momento, las tareas aparecerán solas.
+        </div>
+
         <!-- Resumen: cuántas tareas hay en cada estado (lo actualiza render() en app.js) -->
         <section class="summary row g-3 mb-4" aria-label="Resumen de tareas">
             <div class="col-6 col-md">
